@@ -96,7 +96,7 @@ func NewNotificationService(repo repositories.NotificationRepository, channels c
 		core.EventJobClosingSoon: s.fromEvent("saved_job_closing", "A saved offer closes soon", closesOnADay),
 		core.EventCVTips:         s.fromEvent("cv_tip", "Your CV has points to correct", tipsACV),
 		// A gift is not an alert to switch off: it is told in 9itchi and by email, whatever the settings say.
-		core.EventSubscriptionGifted:     s.fromEvent("month_gifted", "The team gave you a month", endsOnADay),
+		core.EventSubscriptionGifted:     s.fromEvent("month_gifted", "The team gave you free days", endsOnADay),
 		core.EventPaymentCompleted:       s.receiptEmail,
 		core.EventUserRegistered:         s.welcomeEmail,
 		core.EventSubscriptionRenewalDue: s.renewalEmail,

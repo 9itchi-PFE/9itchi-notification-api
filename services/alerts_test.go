@@ -503,7 +503,8 @@ func TestAGivenMonthIsToldInTheAppAndByEmail(t *testing.T) {
 	assert.Equal(t, "2026-12-24T09:00:00Z", e.stored[0].Data["ends_at"])
 	assert.NotContains(t, e.stored[0].Data, "user_id")
 	require.Len(t, e.mail.sent, 1)
-	assert.Equal(t, "Un mois offert par l’équipe 9itchi", e.mail.sent[0].subject)
+	assert.Equal(t, "30 jours offerts par l’équipe 9itchi", e.mail.sent[0].subject)
+	assert.Contains(t, e.mail.sent[0].text, "t’offre 30 jours")
 	assert.Contains(t, e.mail.sent[0].text, "jusqu’au 24 décembre 2026")
 	assert.Contains(t, e.mail.sent[0].text, "https://app.example/settings/billing")
 
@@ -512,6 +513,13 @@ func TestAGivenMonthIsToldInTheAppAndByEmail(t *testing.T) {
 	require.NoError(t, e.svc.HandleEvent(context.Background(), core.EventSubscriptionGifted, gift()))
 	require.Len(t, e.mail.sent, 1)
 	assert.Contains(t, e.mail.sent[0].text, "24 ديسمبر 2026")
+
+	e = newAlertEnv()
+	one := gift()
+	one["days"] = float64(1)
+	require.NoError(t, e.svc.HandleEvent(context.Background(), core.EventSubscriptionGifted, one))
+	require.Len(t, e.mail.sent, 1)
+	assert.Equal(t, "Un jour offert par l’équipe 9itchi", e.mail.sent[0].subject)
 
 	e = newAlertEnv()
 	bad := gift()

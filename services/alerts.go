@@ -111,6 +111,9 @@ func detailsOf(notifType string, data map[string]any) emailDetails {
 		at, _ := data["opened_at"].(string)
 		d.OpenedAt, _ = time.Parse(time.RFC3339, at)
 	case emailGift:
+		if days, ok := data["days"].(float64); ok {
+			d.Count = int(days)
+		}
 		endsAt, _ := data["ends_at"].(string)
 		d.Day, _ = time.Parse(time.RFC3339, endsAt)
 	}
