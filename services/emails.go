@@ -10,7 +10,7 @@ import (
 )
 
 // The emails 9itchi sends, by kind. The first six follow a notification type, so the alert settings decide whether
-// they leave; the others are sent whatever the settings say (a month given, a receipt, a welcome, a renewal reminder).
+// they leave; the others are sent whatever the settings say (days given, a receipt, a welcome, a renewal reminder).
 const (
 	emailOpened        = "email_opened"
 	emailScheduledSent = "scheduled_email_sent"
@@ -131,15 +131,18 @@ var emailCatalog = map[string]map[string]emailWords{
 			Button:  "فحص سيرتي الذاتية", path: "/resumes/{id}/check"},
 	},
 	emailGift: {
-		"fr": {Category: "Abonnement", Subject: "Un mois offert par l’équipe 9itchi",
-			Text:   "L’équipe 9itchi t’offre un mois : ton abonnement va maintenant jusqu’au {date}. Tu n’as rien à payer.",
-			Button: "Voir mon abonnement", path: "/settings/billing"},
-		"en": {Category: "Subscription", Subject: "A month given by the 9itchi team",
-			Text:   "The 9itchi team gives you a month: your subscription now runs until {date}. There is nothing to pay.",
-			Button: "See my subscription", path: "/settings/billing"},
-		"ar": {Category: "الاشتراك", Subject: "شهر هدية من فريق 9itchi",
-			Text:   "يهديك فريق 9itchi شهرًا: اشتراكك يمتد الآن حتى {date}. لا شيء عليك دفعه.",
-			Button: "عرض اشتراكي", path: "/settings/billing"},
+		"fr": {Category: "Abonnement", Subject: "{count} jours offerts par l’équipe 9itchi", SubjectOne: "Un jour offert par l’équipe 9itchi",
+			Text:    "L’équipe 9itchi t’offre {count} jours : ton abonnement va maintenant jusqu’au {date}. Tu n’as rien à payer.",
+			TextOne: "L’équipe 9itchi t’offre un jour : ton abonnement va maintenant jusqu’au {date}. Tu n’as rien à payer.",
+			Button:  "Voir mon abonnement", path: "/settings/billing"},
+		"en": {Category: "Subscription", Subject: "{count} days given by the 9itchi team", SubjectOne: "A day given by the 9itchi team",
+			Text:    "The 9itchi team gives you {count} days: your subscription now runs until {date}. There is nothing to pay.",
+			TextOne: "The 9itchi team gives you a day: your subscription now runs until {date}. There is nothing to pay.",
+			Button:  "See my subscription", path: "/settings/billing"},
+		"ar": {Category: "الاشتراك", Subject: "أيام هدية من فريق 9itchi (العدد: {count})", SubjectOne: "يوم هدية من فريق 9itchi",
+			Text:    "يهديك فريق 9itchi أيامًا من الاشتراك (العدد: {count}): اشتراكك يمتد الآن حتى {date}. لا شيء عليك دفعه.",
+			TextOne: "يهديك فريق 9itchi يومًا من الاشتراك: اشتراكك يمتد الآن حتى {date}. لا شيء عليك دفعه.",
+			Button:  "عرض اشتراكي", path: "/settings/billing"},
 	},
 	emailSupportReply: {
 		"fr": {Category: "Aide", Subject: "L’équipe 9itchi t’a répondu", SubjectOne: "L’équipe 9itchi t’a répondu",
