@@ -59,6 +59,8 @@ Optional. When `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` are set, an `email` channe
 | `MAILGUN_FROM_EMAIL` | `9itchi <no-reply@DOMAIN>` | Sender |
 | `MAILGUN_API_BASE` | empty (US) | `https://api.eu.mailgun.net` for the EU region |
 | `MAILGUN_RATE_LIMIT` | `10` | Max e-mails per second |
+| `MAILGUN_PROMO_TEMPLATE` | empty (off) | Mailgun stored template sent with the welcome email on `user.registered`; gets variables `code`, `name`, `lang`, `url` |
+| `PROMO_CODE` | `9ITCHI17` | Promo code given to every new account |
 
 ## Run
 

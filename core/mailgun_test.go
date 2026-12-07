@@ -11,7 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type sentMail struct{ from, to, subject, text, html string }
+type sentMail struct {
+	from, to, subject, text, html, template string
+	vars                                    map[string]string
+}
 
 type fakeSender struct {
 	errs  []error // returned in order, nil afterwards
@@ -19,11 +22,38 @@ type fakeSender struct {
 }
 
 func (f *fakeSender) send(_ context.Context, from, to, subject, text, htmlBody string) error {
-	f.calls = append(f.calls, sentMail{from, to, subject, text, htmlBody})
+	f.calls = append(f.calls, sentMail{from: from, to: to, subject: subject, text: text, html: htmlBody})
 	if len(f.errs) >= len(f.calls) {
 		return f.errs[len(f.calls)-1]
 	}
 	return nil
+}
+
+func (f *fakeSender) sendTemplate(_ context.Context, from, to, subject, template string, vars map[string]string) error {
+	f.calls = append(f.calls, sentMail{from: from, to: to, subject: subject, template: template, vars: vars})
+	if len(f.errs) >= len(f.calls) {
+		return f.errs[len(f.calls)-1]
+	}
+	return nil
+}
+
+func TestMailTemplateSendsTheStoredTemplate(t *testing.T) {
+	s := &fakeSender{errs: []error{&mailgun.UnexpectedResponseError{Actual: 502}}}
+	c := newTestChannel(s, resolveTo("x@example.com"))
+	vars := map[string]string{"code": "9ITCHI17"}
+	require.NoError(t, c.MailTemplate(context.Background(), "ines@example.com", "Ton code\r\n promo", "promo", vars))
+	require.Len(t, s.calls, 2)
+	assert.Equal(t, sentMail{from: "9itchi <no-reply@example.com>", to: "ines@example.com", subject: "Ton code promo", template: "promo", vars: vars}, s.calls[1])
+
+	err := c.MailTemplate(context.Background(), "", "s", "promo", nil)
+	require.Error(t, err)
+}
+
+func TestTemplateMailerOnlyWithMailgun(t *testing.T) {
+	f := NewChannelFactory()
+	assert.Nil(t, f.TemplateMailer())
+	f.RegisterEmail(EmailConfig{APIKey: "key", Domain: "example.com"}, resolveTo("x@example.com"))
+	assert.NotNil(t, f.TemplateMailer())
 }
 
 func resolveTo(addr string) EmailResolver {

@@ -20,12 +20,12 @@ Consumes events, stores in-app notifications (Postgres), pushes them live over A
 - Peers: account `GetUser` (email, name, language), email `GetContext` (application, job title/company).
 - Consumes (queue `notification-api.events`): `email.opened`, `email.sent` + `email.failed` (scheduled only), `jobs.matched`, `job.closing_soon`, `cv.tips`, `subscription.gifted`, `payment.completed` (receipt), `user.registered` (welcome), `subscription.renewal_due` (`due` | `lapsed`), `support.replied` (chat-api: `{user_id, conversation_id, unread}`, email only).
 - Providers: `core.Realtime` = Ably if `ABLY_API_KEY` else no-op; `ChannelFactory`: `in_app` always, email (Mailgun) only if `MAILGUN_API_KEY` + `MAILGUN_DOMAIN`.
-- Env: `RABBITMQ_URL`, `ABLY_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM_EMAIL`, `MAILGUN_API_BASE` (empty = US, EU `https://api.eu.mailgun.net`), `MAILGUN_RATE_LIMIT` (10/s), `ACCOUNT_API_URL`, `EMAIL_API_URL`, `FRONTEND_URL`.
+- Env: `RABBITMQ_URL`, `ABLY_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM_EMAIL`, `MAILGUN_API_BASE` (empty = US, EU `https://api.eu.mailgun.net`), `MAILGUN_RATE_LIMIT` (10/s), `MAILGUN_PROMO_TEMPLATE` (empty = off), `PROMO_CODE` (`9ITCHI17`), `ACCOUNT_API_URL`, `EMAIL_API_URL`, `FRONTEND_URL`.
 
 ## Domain rules
 - Alert kinds `applications`, `matches`, `closing`, `tips`, each with `email` + `in_app` toggles; all on by default except `tips` email.
 - Type to kind: `email_opened`, `scheduled_email_sent` -> applications; `new_matching_jobs` -> matches; `saved_job_closing` -> closing; `cv_tip` -> tips.
-- Always sent, ignoring prefs: `month_gifted`, scheduled `email_failed`, welcome, receipt, renewal reminder (no auto-charge), support reply (email only, no stored notification: the chat has its badge; never the message text).
+- Always sent, ignoring prefs: `month_gifted`, scheduled `email_failed`, welcome (+ promo code email via Mailgun stored template `MAILGUN_PROMO_TEMPLATE`, vars `code`, `name`, `lang`, `url`), receipt, renewal reminder (no auto-charge), support reply (email only, no stored notification: the chat has its badge; never the message text).
 - Email templates fr/en/ar, fallback fr, ar is RTL with localized month names. One layout (`core.RenderEmail`) in the app's look: Bricolage Grotesque headings, Inter text, ink card shadow, lime logo. The `email_opened` email adds a summary card (company, offer, opened time in Tunis) from `email-api` context + event `opened_at`.
 - Ably token: subscribe-only on `user:{id}`, TTL 30 min. Ably failure never blocks the stored row.
 - Pending: first real Mailgun send, real Ably check, Arabic proofreading.

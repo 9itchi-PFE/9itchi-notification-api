@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"9itchi-notification-api/core"
@@ -44,6 +45,15 @@ type AlertDeps struct {
 	EmailContext func(ctx context.Context, emailID string) (*EmailContext, error)
 	// FrontendURL is where the links of the emails lead.
 	FrontendURL string
+	// Promo is the promo code email sent to every new account; it is off without a template or a code.
+	Promo PromoDeps
+}
+
+// PromoDeps sends the promo code to a new account through a template stored in Mailgun.
+type PromoDeps struct {
+	Mailer   core.TemplateMailer
+	Template string // Mailgun template name
+	Code     string
 }
 
 // Option configures the service.
@@ -252,7 +262,41 @@ func (s *notificationService) welcomeEmail(ctx context.Context, payload map[stri
 		return nil
 	}
 	s.mail(ctx, userID, emailWelcome, emailDetails{})
+	s.promoEmail(ctx, userID)
 	return nil
+}
+
+// promoSubjects are the subjects of the promo code email; the body is the Mailgun template.
+var promoSubjects = map[string]string{
+	"fr": "Ton code promo 9itchi : {code}",
+	"en": "Your 9itchi promo code: {code}",
+	"ar": "رمز الخصم الخاص بك على 9itchi: {code}",
+}
+
+// promoEmail sends the promo code to a new account through the Mailgun template. The template gets the variables
+// code, name (first name, may be empty), lang (fr, en or ar) and url (the billing page, where the code is used). A
+// failure is logged and never fails the event; the address is never logged.
+func (s *notificationService) promoEmail(ctx context.Context, userID string) {
+	p := s.alerts.Promo
+	if p.Mailer == nil || p.Template == "" || p.Code == "" || s.alerts.Users == nil {
+		return
+	}
+	u, err := s.alerts.Users(ctx, userID)
+	if err != nil || u == nil || u.Email == "" {
+		utils.Logger.Warn("promo email not sent: recipient not found")
+		return
+	}
+	lang := emailLanguage(u.Language)
+	vars := map[string]string{
+		"code": p.Code,
+		"name": firstName(u.Name),
+		"lang": lang,
+		"url":  strings.TrimRight(s.alerts.FrontendURL, "/") + "/settings/billing",
+	}
+	subject := strings.ReplaceAll(promoSubjects[lang], "{code}", p.Code)
+	if err := p.Mailer.MailTemplate(ctx, u.Email, subject, p.Template, vars); err != nil {
+		utils.Logger.Warn("promo email not sent")
+	}
 }
 
 func (s *notificationService) GetAlertPreferences(ctx context.Context, userID string) (*api.AlertPreferencesResponse, *models.ApiError) {

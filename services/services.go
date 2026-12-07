@@ -68,6 +68,7 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 				return &EmailContext{ApplicationID: c.ApplicationID, JobID: c.JobID, JobTitle: c.JobTitle, Company: c.Company}, nil
 			},
 			FrontendURL: config.FrontendURL,
+			Promo:       PromoDeps{Mailer: channels.TemplateMailer(), Template: config.MailgunPromoTemplate, Code: config.PromoCode},
 		})),
 		Consumer: core.NewEventConsumer(config.RabbitMQURL, EventsQueue, HandledEvents),
 		Clients:  &Clients{Account: accountClient, Email: emailClient},
