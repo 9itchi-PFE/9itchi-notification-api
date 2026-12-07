@@ -30,7 +30,7 @@ type AppConfig struct {
 	MailgunAPIBase   string
 	MailgunRateLimit int
 	// MailgunPromoTemplate (env MAILGUN_PROMO_TEMPLATE) is the Mailgun template that sends PromoCode (env PROMO_CODE,
-	// default 9ITCHI17) to every new account; empty = no promo email.
+	// default 9ITCHI16) to every new account; empty = no promo email.
 	MailgunPromoTemplate string
 	PromoCode            string
 	// Peer service base URLs.
@@ -60,7 +60,7 @@ func LoadConfig() AppConfig {
 		MailgunAPIBase:         getStringWithDefault("MAILGUN_API_BASE", ""),
 		MailgunRateLimit:       getIntWithDefault("MAILGUN_RATE_LIMIT", 10),
 		MailgunPromoTemplate:   getStringWithDefault("MAILGUN_PROMO_TEMPLATE", ""),
-		PromoCode:              getStringWithDefault("PROMO_CODE", "9ITCHI17"),
+		PromoCode:              getStringWithDefault("PROMO_CODE", "9ITCHI16"),
 		AccountAPIURL:          getStringWithDefault("ACCOUNT_API_URL", "http://9itchi-account-api:8081"),
 		EmailAPIURL:            getStringWithDefault("EMAIL_API_URL", "http://9itchi-email-api:8085"),
 		FrontendURL:            getStringWithDefault("FRONTEND_URL", "http://localhost:3000"),

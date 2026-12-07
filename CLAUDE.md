@@ -20,7 +20,7 @@ Consumes events, stores in-app notifications (Postgres), pushes them live over A
 - Peers: account `GetUser` (email, name, language), email `GetContext` (application, job title/company).
 - Consumes (queue `notification-api.events`): `email.opened`, `email.sent` + `email.failed` (scheduled only), `jobs.matched`, `job.closing_soon`, `cv.tips`, `subscription.gifted`, `payment.completed` (receipt), `user.registered` (welcome), `subscription.renewal_due` (`due` | `lapsed`), `support.replied` (chat-api: `{user_id, conversation_id, unread}`, email only).
 - Providers: `core.Realtime` = Ably if `ABLY_API_KEY` else no-op; `ChannelFactory`: `in_app` always, email (Mailgun) only if `MAILGUN_API_KEY` + `MAILGUN_DOMAIN`.
-- Env: `RABBITMQ_URL`, `ABLY_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM_EMAIL`, `MAILGUN_API_BASE` (empty = US, EU `https://api.eu.mailgun.net`), `MAILGUN_RATE_LIMIT` (10/s), `MAILGUN_PROMO_TEMPLATE` (empty = off), `PROMO_CODE` (`9ITCHI17`), `ACCOUNT_API_URL`, `EMAIL_API_URL`, `FRONTEND_URL`.
+- Env: `RABBITMQ_URL`, `ABLY_API_KEY`, `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM_EMAIL`, `MAILGUN_API_BASE` (empty = US, EU `https://api.eu.mailgun.net`), `MAILGUN_RATE_LIMIT` (10/s), `MAILGUN_PROMO_TEMPLATE` (empty = off), `PROMO_CODE` (`9ITCHI16`), `ACCOUNT_API_URL`, `EMAIL_API_URL`, `FRONTEND_URL`.
 
 ## Domain rules
 - Alert kinds `applications`, `matches`, `closing`, `tips`, each with `email` + `in_app` toggles; all on by default except `tips` email.

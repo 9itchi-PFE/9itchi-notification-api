@@ -322,26 +322,26 @@ func TestPromoEmailOnSignUp(t *testing.T) {
 
 	t.Run("sends the template with the code", func(t *testing.T) {
 		box := &templateOutbox{}
-		svc := promoService(&Recipient{Email: "ines@example.com", Name: "Ines Mansour", Language: "en"}, PromoDeps{Mailer: box, Template: "promo-code", Code: "9ITCHI17"})
+		svc := promoService(&Recipient{Email: "ines@example.com", Name: "Ines Mansour", Language: "en"}, PromoDeps{Mailer: box, Template: "promo-code", Code: "9ITCHI16"})
 		require.NoError(t, svc.HandleEvent(context.Background(), core.EventUserRegistered, registered))
 		require.Len(t, box.sent, 1)
 		assert.Equal(t, templateSent{
-			to: "ines@example.com", subject: "Your 9itchi promo code: 9ITCHI17", template: "promo-code",
-			vars: map[string]string{"code": "9ITCHI17", "name": "Ines", "lang": "en", "url": "https://app.example/settings/billing"},
+			to: "ines@example.com", subject: "Your 9itchi promo code: 9ITCHI16", template: "promo-code",
+			vars: map[string]string{"code": "9ITCHI16", "name": "Ines", "lang": "en", "url": "https://app.example/settings/billing"},
 		}, box.sent[0])
 	})
 
 	t.Run("unknown language falls back to French", func(t *testing.T) {
 		box := &templateOutbox{}
-		svc := promoService(&Recipient{Email: "ines@example.com", Language: "de"}, PromoDeps{Mailer: box, Template: "promo-code", Code: "9ITCHI17"})
+		svc := promoService(&Recipient{Email: "ines@example.com", Language: "de"}, PromoDeps{Mailer: box, Template: "promo-code", Code: "9ITCHI16"})
 		require.NoError(t, svc.HandleEvent(context.Background(), core.EventUserRegistered, registered))
-		assert.Equal(t, "Ton code promo 9itchi : 9ITCHI17", box.sent[0].subject)
+		assert.Equal(t, "Ton code promo 9itchi : 9ITCHI16", box.sent[0].subject)
 		assert.Equal(t, "fr", box.sent[0].vars["lang"])
 	})
 
 	t.Run("a failed send does not fail the event", func(t *testing.T) {
 		box := &templateOutbox{err: errors.New("mailgun down")}
-		svc := promoService(&Recipient{Email: "ines@example.com"}, PromoDeps{Mailer: box, Template: "promo-code", Code: "9ITCHI17"})
+		svc := promoService(&Recipient{Email: "ines@example.com"}, PromoDeps{Mailer: box, Template: "promo-code", Code: "9ITCHI16"})
 		require.NoError(t, svc.HandleEvent(context.Background(), core.EventUserRegistered, registered))
 		assert.Len(t, box.sent, 1)
 	})
@@ -351,9 +351,9 @@ func TestPromoEmailOnSignUp(t *testing.T) {
 			user  *Recipient
 			promo PromoDeps
 		}{
-			{&Recipient{Email: "ines@example.com"}, PromoDeps{Code: "9ITCHI17"}},
+			{&Recipient{Email: "ines@example.com"}, PromoDeps{Code: "9ITCHI16"}},
 			{&Recipient{Email: "ines@example.com"}, PromoDeps{Template: "promo-code"}},
-			{&Recipient{}, PromoDeps{Template: "promo-code", Code: "9ITCHI17"}},
+			{&Recipient{}, PromoDeps{Template: "promo-code", Code: "9ITCHI16"}},
 		} {
 			box := &templateOutbox{}
 			c.promo.Mailer = box

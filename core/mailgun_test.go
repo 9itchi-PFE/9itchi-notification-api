@@ -40,7 +40,7 @@ func (f *fakeSender) sendTemplate(_ context.Context, from, to, subject, template
 func TestMailTemplateSendsTheStoredTemplate(t *testing.T) {
 	s := &fakeSender{errs: []error{&mailgun.UnexpectedResponseError{Actual: 502}}}
 	c := newTestChannel(s, resolveTo("x@example.com"))
-	vars := map[string]string{"code": "9ITCHI17"}
+	vars := map[string]string{"code": "9ITCHI16"}
 	require.NoError(t, c.MailTemplate(context.Background(), "ines@example.com", "Ton code\r\n promo", "promo", vars))
 	require.Len(t, s.calls, 2)
 	assert.Equal(t, sentMail{from: "9itchi <no-reply@example.com>", to: "ines@example.com", subject: "Ton code promo", template: "promo", vars: vars}, s.calls[1])
