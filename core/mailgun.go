@@ -32,6 +32,7 @@ type EmailResolver func(ctx context.Context, userID string) (string, error)
 // mailSender is the minimal Mailgun surface used here; tests replace it.
 type mailSender interface {
 	send(ctx context.Context, from, to, subject, text, htmlBody string) error
+	sendTemplate(ctx context.Context, from, to, subject, template string, vars map[string]string) error
 }
 
 type mailgunSender struct {
@@ -41,6 +42,19 @@ type mailgunSender struct {
 func (s mailgunSender) send(ctx context.Context, from, to, subject, text, htmlBody string) error {
 	msg := mailgun.NewMessage(from, subject, text, to)
 	msg.SetHTML(htmlBody)
+	_, _, err := s.mg.Send(ctx, msg)
+	return err
+}
+
+func (s mailgunSender) sendTemplate(ctx context.Context, from, to, subject, template string, vars map[string]string) error {
+	msg := mailgun.NewMessage(from, subject, "", to)
+	msg.SetTemplate(template)
+	msg.SetTemplateRenderText(true)
+	for k, v := range vars {
+		if err := msg.AddTemplateVariable(k, v); err != nil {
+			return err
+		}
+	}
 	_, _, err := s.mg.Send(ctx, msg)
 	return err
 }
@@ -124,11 +138,42 @@ func (f ChannelFactory) Mailer() Mailer {
 	return m
 }
 
+// TemplateMailer sends one email built by Mailgun from a template stored in the Mailgun account. Never log the
+// address.
+type TemplateMailer interface {
+	MailTemplate(ctx context.Context, to, subject, template string, vars map[string]string) error
+}
+
+// TemplateMailer returns the email channel as a TemplateMailer, nil when Mailgun is not configured.
+func (f ChannelFactory) TemplateMailer() TemplateMailer {
+	newChannel, ok := f[ChannelEmail]
+	if !ok {
+		return nil
+	}
+	m, _ := newChannel().(TemplateMailer)
+	return m
+}
+
 // Mail sends one written email, with the same limits and retries as Send.
 func (c *EmailChannel) Mail(ctx context.Context, to, subject, text, htmlBody string) error {
+	title := headerSafe.Replace(subject)
+	return c.deliver(ctx, to, func(ctx context.Context) error {
+		return c.sender.send(ctx, c.from, to, title, text, htmlBody)
+	})
+}
+
+// MailTemplate sends one Mailgun stored template, with the same limits and retries as Send.
+func (c *EmailChannel) MailTemplate(ctx context.Context, to, subject, template string, vars map[string]string) error {
+	title := headerSafe.Replace(subject)
+	return c.deliver(ctx, to, func(ctx context.Context) error {
+		return c.sender.sendTemplate(ctx, c.from, to, title, template, vars)
+	})
+}
+
+// deliver runs one send under the rate limit, retrying Mailgun 5xx and network errors.
+func (c *EmailChannel) deliver(ctx context.Context, to string, send func(ctx context.Context) error) error {
 	ctx, cancelAll := context.WithTimeout(ctx, emailTotalTimeout)
 	defer cancelAll()
-	title := headerSafe.Replace(subject)
 	if to == "" {
 		return errors.New("resolve recipient: no email address")
 	}
@@ -139,7 +184,7 @@ func (c *EmailChannel) Mail(ctx context.Context, to, subject, text, htmlBody str
 			return fmt.Errorf("email rate limiter: %w", err)
 		}
 		callCtx, cancel := context.WithTimeout(ctx, emailCallTimeout)
-		lastErr = c.sender.send(callCtx, c.from, to, title, text, htmlBody)
+		lastErr = send(callCtx)
 		cancel()
 		if lastErr == nil {
 			return nil
