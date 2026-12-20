@@ -48,7 +48,9 @@ func (m *ActivationRepository) ClaimNudge(_ context.Context, nudge string, now t
 	if m.Err != nil {
 		return nil, m.Err
 	}
-	due := func(t *time.Time) bool { return t != nil && !t.After(now.Add(-after)) && !t.Before(now.Add(-after-maxAge)) }
+	due := func(t *time.Time) bool {
+		return t != nil && !t.After(now.Add(-after)) && !t.Before(now.Add(-after-maxAge))
+	}
 	var ids []string
 	order := make([]string, 0, len(m.Rows))
 	for id := range m.Rows {

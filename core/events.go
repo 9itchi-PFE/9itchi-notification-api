@@ -11,11 +11,7 @@ import (
 // Event names exchanged over RabbitMQ (exchange "9itchi.events"). Never rename a published name.
 const (
 	EventUserRegistered      = "user.registered"
-	// EventCVFirstImported: a student imported their first CV (resume-api, once per student). Payload: user_id only.
-	EventCVFirstImported = "cv.first_imported"
-	// EventApplicationFirstSent: the first application a student ever sent has left (email-api). Payload: user_id only.
-	EventApplicationFirstSent = "application.first_sent"
-	EventEmailSent            = "email.sent"
+	EventEmailSent           = "email.sent"
 	EventEmailFailed         = "email.failed"
 	EventEmailOpened         = "email.opened"
 	EventJobsMatched         = "jobs.matched"
@@ -32,6 +28,10 @@ const (
 	// EventSupportReplied: the 9itchi team answered a student in the support chat and the student has not read it
 	// yet (chat-api, once per unread streak); unread is how many team messages wait.
 	EventSupportReplied = "support.replied"
+	// EventCVFirstImported: a student imported their first CV (resume-api, once per student). Payload: user_id only.
+	EventCVFirstImported = "cv.first_imported"
+	// EventApplicationFirstSent: the first application a student ever sent has left (email-api). Payload: user_id only.
+	EventApplicationFirstSent = "application.first_sent"
 )
 
 // Publisher sends domain events. Swap LogPublisher for a RabbitMQ implementation without touching services.

@@ -70,7 +70,7 @@ func TestARegistrationThatCannotBeRecordedIsRetriedBeforeTheWelcome(t *testing.T
 func TestNoCVNudgeIsSentOnceAfterADay(t *testing.T) {
 	e := newNudgeEnv()
 	e.progress.Rows = map[string]*mocks.ActivationRow{
-		uid: {Registered: ago(25 * time.Hour)},
+		uid:                                    {Registered: ago(25 * time.Hour)},
 		"22222222-2222-2222-2222-222222222222": {Registered: ago(23 * time.Hour)},
 		"33333333-3333-3333-3333-333333333333": {Registered: ago(48 * time.Hour), CVImported: ago(30 * time.Hour)},
 		"44444444-4444-4444-4444-444444444444": {Registered: ago(30 * 24 * time.Hour)},
@@ -99,7 +99,7 @@ func TestNoCVNudgeIsSentOnceAfterADay(t *testing.T) {
 func TestEasyApplyNudgeIsSentOnceToAStudentWithACVAndNoApplication(t *testing.T) {
 	e := newNudgeEnv()
 	e.progress.Rows = map[string]*mocks.ActivationRow{
-		uid: {Registered: ago(10 * 24 * time.Hour), CVImported: ago(4 * 24 * time.Hour)},
+		uid:                                    {Registered: ago(10 * 24 * time.Hour), CVImported: ago(4 * 24 * time.Hour)},
 		"22222222-2222-2222-2222-222222222222": {CVImported: ago(2 * 24 * time.Hour)},
 		"33333333-3333-3333-3333-333333333333": {CVImported: ago(5 * 24 * time.Hour), Applied: ago(24 * time.Hour)},
 		"44444444-4444-4444-4444-444444444444": {CVImported: ago(60 * 24 * time.Hour)},
