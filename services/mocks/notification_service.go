@@ -17,6 +17,11 @@ type NotificationService struct {
 	AblyFunc func(ctx context.Context, userID string) (*api.AblyTokenResponse, *models.ApiError)
 	PrefsFn  func(ctx context.Context, userID string) (*api.AlertPreferencesResponse, *models.ApiError)
 	SetPrefs func(ctx context.Context, userID string, req api.UpdateAlertPreferencesRequest) (*api.AlertPreferencesResponse, *models.ApiError)
+	NudgesFn func(ctx context.Context) (*api.ActivationNudgesResponse, *models.ApiError)
+}
+
+func (m *NotificationService) RunActivationNudges(ctx context.Context) (*api.ActivationNudgesResponse, *models.ApiError) {
+	return m.NudgesFn(ctx)
 }
 
 func (m *NotificationService) GetAlertPreferences(ctx context.Context, userID string) (*api.AlertPreferencesResponse, *models.ApiError) {

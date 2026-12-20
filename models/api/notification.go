@@ -44,6 +44,12 @@ type MarkAllReadResponse struct {
 // AblyTokenResponse is the signed Ably TokenRequest, returned as-is so the Ably client can use it as authUrl output.
 type AblyTokenResponse = ably.TokenRequest
 
+// ActivationNudgesResponse counts the emails handed to Mailgun by one run of the activation nudges.
+type ActivationNudgesResponse struct {
+	NoCV      int `json:"no_cv"`
+	EasyApply int `json:"easy_apply"`
+}
+
 // ListNotificationsQuery holds the query-string filters of ListNotifications.
 type ListNotificationsQuery struct {
 	Page     int  `form:"page" binding:"omitempty,min=1"`

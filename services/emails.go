@@ -24,6 +24,9 @@ const (
 	emailRenewalDue    = "renewal_due"
 	emailRenewalLapsed = "renewal_lapsed"
 	emailSupportReply  = "support_reply"
+	// The activation nudges follow the « onboarding » alert: each is sent once per student, by email only.
+	emailNudgeNoCV      = "nudge_no_cv"
+	emailNudgeEasyApply = "nudge_easy_apply"
 )
 
 // emailWords are the words of one kind of email in one language. The With* forms are used when the company or the
@@ -54,16 +57,16 @@ var emailFooters = map[string]footerWords{
 var emailCatalog = map[string]map[string]emailWords{
 	emailOpened: {
 		"fr": {Category: "Suivi", Subject: "Ta candidature a été ouverte", SubjectWith: "{company} a ouvert ta candidature",
-			Text:     "Bonne nouvelle : ta candidature a été ouverte. Les réponses arrivent souvent dans la semaine.",
-			TextWith: "Bonne nouvelle : ta candidature « {title} » a été ouverte. Les réponses arrivent souvent dans la semaine.",
+			Text:     "Bonne nouvelle : ta candidature a été ouverte. Les réponses arrivent souvent dans la semaine. En attendant, envoie-en d’autres : chaque candidature de plus augmente tes chances de réponse.",
+			TextWith: "Bonne nouvelle : ta candidature « {title} » a été ouverte. Les réponses arrivent souvent dans la semaine. En attendant, envoie-en d’autres : chaque candidature de plus augmente tes chances de réponse.",
 			Button:   "Voir mes candidatures", path: "/applications"},
 		"en": {Category: "Follow-up", Subject: "Your application was opened", SubjectWith: "{company} opened your application",
-			Text:     "Good news: your application was opened. Replies often come within the week.",
-			TextWith: "Good news: your application “{title}” was opened. Replies often come within the week.",
+			Text:     "Good news: your application was opened. Replies often come within the week. Meanwhile, send a few more: every extra application raises your chances of a reply.",
+			TextWith: "Good news: your application “{title}” was opened. Replies often come within the week. Meanwhile, send a few more: every extra application raises your chances of a reply.",
 			Button:   "See my applications", path: "/applications"},
 		"ar": {Category: "المتابعة", Subject: "تم فتح ترشّحك", SubjectWith: "{company} فتحت ترشّحك",
-			Text:     "خبر سار: تم فتح ترشّحك. الردود تصل غالبًا خلال الأسبوع.",
-			TextWith: "خبر سار: تم فتح ترشّحك «{title}». الردود تصل غالبًا خلال الأسبوع.",
+			Text:     "خبر سار: تم فتح ترشّحك. الردود تصل غالبًا خلال الأسبوع. في الأثناء، أرسل ترشّحات أخرى: كل ترشّح إضافي يزيد فرصك في الحصول على رد.",
+			TextWith: "خبر سار: تم فتح ترشّحك «{title}». الردود تصل غالبًا خلال الأسبوع. في الأثناء، أرسل ترشّحات أخرى: كل ترشّح إضافي يزيد فرصك في الحصول على رد.",
 			Button:   "عرض ترشّحاتي", path: "/applications"},
 	},
 	emailScheduledSent: {
@@ -204,6 +207,28 @@ var emailCatalog = map[string]map[string]emailWords{
 		"ar": {Category: "التسجيل", Subject: "مرحبًا بك في 9itchi!", SubjectWith: "مرحبًا بك في 9itchi يا {name}!",
 			Text:   "تم إنشاء حسابك. استورد سيرتك الذاتية، صحّحها، ثم ترشّح للعروض المناسبة لك.",
 			Button: "عرض عروضي", path: "/jobs"},
+	},
+	emailNudgeNoCV: {
+		"fr": {Category: "Pour démarrer", Subject: "Il ne manque que ton CV",
+			Text:   "Ton compte 9itchi est prêt, il ne manque que ton CV. Importe-le (PDF ou Word) : on le lit, on te dit quoi corriger, et tu peux ensuite postuler aux offres PFE depuis ton Gmail.",
+			Button: "Importer mon CV", path: "/resumes/upload"},
+		"en": {Category: "Getting started", Subject: "Only your CV is missing",
+			Text:   "Your 9itchi account is ready, only your CV is missing. Import it (PDF or Word): we read it, tell you what to fix, and you can then apply to PFE offers from your Gmail.",
+			Button: "Import my CV", path: "/resumes/upload"},
+		"ar": {Category: "للبدء", Subject: "ينقصك فقط سيرتك الذاتية",
+			Text:   "حسابك على 9itchi جاهز، وينقصه فقط سيرتك الذاتية. استوردها (PDF أو Word): نقرؤها ونخبرك بما يجب تصحيحه، ثم يمكنك الترشّح لعروض PFE من Gmail الخاص بك.",
+			Button: "استيراد سيرتي الذاتية", path: "/resumes/upload"},
+	},
+	emailNudgeEasyApply: {
+		"fr": {Category: "Pour démarrer", Subject: "Ton CV est prêt : envoie ta première candidature",
+			Text:   "Ton CV est prêt. Choisis une offre, puis « Postuler en 1 clic » : ta candidature part de ton Gmail et on te prévient quand elle est ouverte. Il suffit de connecter ton Gmail une fois.",
+			Button: "Choisir une offre", path: "/jobs"},
+		"en": {Category: "Getting started", Subject: "Your CV is ready: send your first application",
+			Text:   "Your CV is ready. Pick an offer, then “Apply in 1 click”: your application leaves from your Gmail and we tell you when it is opened. You only need to connect your Gmail once.",
+			Button: "Pick an offer", path: "/jobs"},
+		"ar": {Category: "للبدء", Subject: "سيرتك الذاتية جاهزة: أرسل ترشّحك الأول",
+			Text:   "سيرتك الذاتية جاهزة. اختر عرضًا ثم «الترشّح بنقرة واحدة»: يُرسل ترشّحك من Gmail الخاص بك ونخبرك عندما يُفتح. يكفي أن تربط Gmail مرة واحدة.",
+			Button: "اختيار عرض", path: "/jobs"},
 	},
 }
 

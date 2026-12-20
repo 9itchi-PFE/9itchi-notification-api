@@ -62,8 +62,9 @@ func TestRenderEmailArabicReadsRightToLeft(t *testing.T) {
 }
 
 func TestAlertKinds(t *testing.T) {
-	assert.Equal(t, []string{"applications", "matches", "closing", "tips"}, AlertKinds)
+	assert.Equal(t, []string{"applications", "matches", "closing", "tips", "onboarding"}, AlertKinds)
 	assert.Equal(t, AlertChoice{Email: true, InApp: true}, DefaultAlert(AlertApplications))
+	assert.Equal(t, AlertChoice{Email: true, InApp: true}, DefaultAlert(AlertOnboarding))
 	assert.Equal(t, AlertChoice{Email: false, InApp: true}, DefaultAlert(AlertTips), "tips come by email only when asked")
 	assert.True(t, IsAlertKind("closing"))
 	assert.False(t, IsAlertKind("payments"))

@@ -6,10 +6,11 @@ const (
 	AlertMatches      = "matches"      // new offers for the user
 	AlertClosing      = "closing"      // a saved offer closes soon
 	AlertTips         = "tips"         // advice on the CV
+	AlertOnboarding   = "onboarding"   // the emails that help a new student reach a first application (by email only)
 )
 
 // AlertKinds lists the kinds in the order the screen shows them.
-var AlertKinds = []string{AlertApplications, AlertMatches, AlertClosing, AlertTips}
+var AlertKinds = []string{AlertApplications, AlertMatches, AlertClosing, AlertTips, AlertOnboarding}
 
 // AlertChoice says where a kind of alert goes.
 type AlertChoice struct {

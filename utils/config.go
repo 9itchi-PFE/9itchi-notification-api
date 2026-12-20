@@ -38,6 +38,11 @@ type AppConfig struct {
 	EmailAPIURL   string
 	// FrontendURL is where the links of the emails lead (env FRONTEND_URL).
 	FrontendURL string
+	// NudgeNoCVAfterHours (env NUDGE_NO_CV_AFTER_HOURS, default 24) is how long a registered student may stay without a
+	// CV before the "import your CV" email; NudgeApplyAfterDays (env NUDGE_APPLY_AFTER_DAYS, default 3) how long one
+	// with a CV may stay without an application before the "send your first application" email.
+	NudgeNoCVAfterHours int
+	NudgeApplyAfterDays int
 }
 
 // LoadConfig loads configuration from environment variables.
@@ -64,6 +69,8 @@ func LoadConfig() AppConfig {
 		AccountAPIURL:          getStringWithDefault("ACCOUNT_API_URL", "http://9itchi-account-api:8081"),
 		EmailAPIURL:            getStringWithDefault("EMAIL_API_URL", "http://9itchi-email-api:8085"),
 		FrontendURL:            getStringWithDefault("FRONTEND_URL", "http://localhost:3000"),
+		NudgeNoCVAfterHours:    getIntWithDefault("NUDGE_NO_CV_AFTER_HOURS", 24),
+		NudgeApplyAfterDays:    getIntWithDefault("NUDGE_APPLY_AFTER_DAYS", 3),
 	}
 }
 
@@ -84,6 +91,12 @@ func (c AppConfig) Validate() error {
 	}
 	if c.InternalAPIKeyRequired && c.InternalAPIKey == "" {
 		bad = append(bad, "INTERNAL_API_KEY")
+	}
+	if c.NudgeNoCVAfterHours < 1 {
+		bad = append(bad, "NUDGE_NO_CV_AFTER_HOURS (min 1)")
+	}
+	if c.NudgeApplyAfterDays < 1 {
+		bad = append(bad, "NUDGE_APPLY_AFTER_DAYS (min 1)")
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("required environment variables are missing or invalid: %s", strings.Join(bad, ", "))

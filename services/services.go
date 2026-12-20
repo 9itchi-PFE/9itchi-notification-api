@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"time"
 
 	"9itchi-notification-api/core"
 	"9itchi-notification-api/pkg/account"
@@ -69,6 +70,10 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 			},
 			FrontendURL: config.FrontendURL,
 			Promo:       PromoDeps{Mailer: channels.TemplateMailer(), Template: config.MailgunPromoTemplate, Code: config.PromoCode},
+		}), WithActivation(ActivationDeps{
+			Repo:           repos.Activation,
+			NoCVAfter:      time.Duration(config.NudgeNoCVAfterHours) * time.Hour,
+			EasyApplyAfter: time.Duration(config.NudgeApplyAfterDays) * 24 * time.Hour,
 		})),
 		Consumer: core.NewEventConsumer(config.RabbitMQURL, EventsQueue, HandledEvents),
 		Clients:  &Clients{Account: accountClient, Email: emailClient},
