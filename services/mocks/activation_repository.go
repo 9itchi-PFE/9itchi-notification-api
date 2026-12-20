@@ -12,6 +12,8 @@ import (
 // not sent.
 type ActivationRow struct {
 	Registered, CVImported, Applied, NoCVNudged, EasyApplyNudged *time.Time
+	// NoCVAttempts and EasyApplyAttempts count the failed sends given back.
+	NoCVAttempts, EasyApplyAttempts int
 }
 
 // ActivationRepository is an in-memory repositories.ActivationRepository that follows its contract. Err makes every
@@ -20,6 +22,7 @@ type ActivationRepository struct {
 	Rows     map[string]*ActivationRow
 	Err      error
 	Released []string
+	Forgot   []string
 }
 
 func (m *ActivationRepository) row(userID string) *ActivationRow {
@@ -44,7 +47,7 @@ func (m *ActivationRepository) Record(_ context.Context, userID, step string, at
 	return nil
 }
 
-func (m *ActivationRepository) ClaimNudge(_ context.Context, nudge string, now time.Time, after, maxAge time.Duration, limit int) ([]string, error) {
+func (m *ActivationRepository) ClaimNudge(_ context.Context, nudge string, now time.Time, after, maxAge time.Duration, limit, maxAttempts int) ([]string, error) {
 	if m.Err != nil {
 		return nil, m.Err
 	}
@@ -63,9 +66,9 @@ func (m *ActivationRepository) ClaimNudge(_ context.Context, nudge string, now t
 			break
 		}
 		switch {
-		case nudge == repositories.NudgeNoCV && due(r.Registered) && r.CVImported == nil && r.NoCVNudged == nil:
+		case nudge == repositories.NudgeNoCV && due(r.Registered) && r.CVImported == nil && r.NoCVNudged == nil && r.NoCVAttempts < maxAttempts:
 			r.NoCVNudged = &now
-		case nudge == repositories.NudgeEasyApply && due(r.CVImported) && r.Applied == nil && r.EasyApplyNudged == nil:
+		case nudge == repositories.NudgeEasyApply && due(r.CVImported) && r.Applied == nil && r.EasyApplyNudged == nil && r.EasyApplyAttempts < maxAttempts:
 			r.EasyApplyNudged = &now
 		default:
 			continue
@@ -75,16 +78,31 @@ func (m *ActivationRepository) ClaimNudge(_ context.Context, nudge string, now t
 	return ids, nil
 }
 
-func (m *ActivationRepository) ReleaseNudge(_ context.Context, userID, nudge string) error {
+func (m *ActivationRepository) ReleaseNudge(_ context.Context, userID, nudge string, failed bool) error {
 	if m.Err != nil {
 		return m.Err
 	}
 	r := m.row(userID)
+	n := 0
+	if failed {
+		n = 1
+	}
 	if nudge == repositories.NudgeNoCV {
 		r.NoCVNudged = nil
+		r.NoCVAttempts += n
 	} else {
 		r.EasyApplyNudged = nil
+		r.EasyApplyAttempts += n
 	}
 	m.Released = append(m.Released, userID+":"+nudge)
+	return nil
+}
+
+func (m *ActivationRepository) Forget(_ context.Context, userID string) error {
+	if m.Err != nil {
+		return m.Err
+	}
+	delete(m.Rows, userID)
+	m.Forgot = append(m.Forgot, userID)
 	return nil
 }

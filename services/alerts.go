@@ -23,7 +23,13 @@ type Recipient struct {
 	Email    string
 	Name     string
 	Language string
+	// Status is the account status ("active", "suspended"); EmailVerified says the address was proven.
+	Status        string
+	EmailVerified bool
 }
+
+// ErrRecipientGone is what AlertDeps.Users returns for a user that no longer exists (an erased account).
+var ErrRecipientGone = errors.New("recipient no longer exists")
 
 // EmailContext names what an application email was sent for.
 type EmailContext struct {

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,6 +21,14 @@ const (
 	// nudgeWindow is how long after its due time a nudge is still worth sending. A student who waited longer (an
 	// outage, a late deploy) is not told « you registered yesterday » weeks later.
 	nudgeWindow = 14 * 24 * time.Hour
+	// nudgeMaxAttempts is how many failed sends a student gets before being left alone; schedule-api asks at most
+	// hourly, so a broken Mailgun or account-api costs a few hours of tries, not a loop.
+	nudgeMaxAttempts = 5
+	// nudgeRunTimeout bounds one run, nudgeSettleTimeout the bookkeeping after each send.
+	nudgeRunTimeout    = 5 * time.Minute
+	nudgeSettleTimeout = 10 * time.Second
+	// accountSuspended is the status account-api gives a suspended account.
+	accountSuspended = "suspended"
 )
 
 // ActivationDeps is what the activation nudges need. Without Repo nothing is recorded and no nudge leaves.
@@ -31,6 +40,8 @@ type ActivationDeps struct {
 	EasyApplyAfter time.Duration
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
+	// RunTimeout bounds one run of the nudges; nudgeRunTimeout when zero.
+	RunTimeout time.Duration
 }
 
 // WithActivation gives the service the progress of the students and the delays of the nudges.
@@ -73,18 +84,31 @@ func (s *notificationService) RunActivationNudges(ctx context.Context) (*api.Act
 	if d.Repo == nil || s.alerts.Mailer == nil || s.alerts.Users == nil {
 		return res, nil
 	}
+	// A claim is made before its email leaves: the whole run goes on if the caller hangs up, or rows stay claimed
+	// with nothing sent. The deadline keeps it bounded.
+	timeout := d.RunTimeout
+	if timeout <= 0 {
+		timeout = nudgeRunTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
 	now := d.now()
 	for _, n := range nudgeEmails {
 		after := d.NoCVAfter
 		if n.nudge == repositories.NudgeEasyApply {
 			after = d.EasyApplyAfter
 		}
-		ids, err := d.Repo.ClaimNudge(ctx, n.nudge, now, after, nudgeWindow, nudgeBatch)
+		ids, err := d.Repo.ClaimNudge(ctx, n.nudge, now, after, nudgeWindow, nudgeBatch, nudgeMaxAttempts)
 		if err != nil {
 			return nil, internalError("claim "+n.nudge+" nudges", err)
 		}
 		sent := 0
 		for _, id := range ids {
+			if ctx.Err() != nil {
+				// Out of time: claimed but never tried, so they go back without counting as a failure.
+				s.releaseNudge(ctx, id, n.nudge, false)
+				continue
+			}
 			if s.nudge(ctx, id, n.nudge, n.email) {
 				sent++
 			}
@@ -98,30 +122,51 @@ func (s *notificationService) RunActivationNudges(ctx context.Context) (*api.Act
 	return res, nil
 }
 
-// nudge sends one nudge to a student whose claim is already made, so it never leaves twice. The student's choice for
-// the « onboarding » alerts decides; a refusal stays claimed. A student that cannot be read now has the claim undone
-// to be tried at the next run. It reports whether an email was handed to Mailgun.
-func (s *notificationService) nudge(ctx context.Context, userID, nudge, kind string) bool {
-	release := func() {
-		if err := s.activation.Repo.ReleaseNudge(ctx, userID, nudge); err != nil {
-			utils.Logger.Warn("nudge claim not released", zap.String("nudge", nudge), zap.Error(err))
-		}
+// settling runs the bookkeeping after a send on a context that outlives the run's deadline.
+func settling(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), nudgeSettleTimeout)
+}
+
+// releaseNudge gives a claim back so a later run takes the student again; failed counts it against the retry limit.
+func (s *notificationService) releaseNudge(ctx context.Context, userID, nudge string, failed bool) {
+	ctx, cancel := settling(ctx)
+	defer cancel()
+	if err := s.activation.Repo.ReleaseNudge(ctx, userID, nudge, failed); err != nil {
+		utils.Logger.Warn("nudge claim not released", zap.String("nudge", nudge), zap.Error(err))
 	}
+}
+
+// nudge sends one nudge to a student whose claim is already made, so it never leaves twice. It reports whether an
+// email was handed to Mailgun.
+//   - A student who switched the « onboarding » emails off, whose account is suspended or whose address is not
+//     verified is skipped; the claim stays, so they are not looked at again.
+//   - An account that no longer exists has its progress deleted.
+//   - A failure to read the choice or the student, or to send, gives the claim back; after nudgeMaxAttempts failures
+//     the student is left alone.
+func (s *notificationService) nudge(ctx context.Context, userID, nudge, kind string) bool {
 	choice, err := s.alertChoice(ctx, userID, core.AlertOnboarding)
 	if err != nil {
-		release()
+		s.releaseNudge(ctx, userID, nudge, true)
 		return false
 	}
 	if !choice.Email {
 		return false
 	}
 	u, err := s.alerts.Users(ctx, userID)
-	if err != nil {
-		utils.Logger.Warn("nudge not sent: recipient not read", zap.String("nudge", nudge))
-		release()
+	if errors.Is(err, ErrRecipientGone) {
+		sctx, cancel := settling(ctx)
+		defer cancel()
+		if err := s.activation.Repo.Forget(sctx, userID); err != nil {
+			utils.Logger.Warn("progress of an erased account not deleted", zap.Error(err))
+		}
 		return false
 	}
-	if u == nil || u.Email == "" {
+	if err != nil {
+		utils.Logger.Warn("nudge not sent: recipient not read", zap.String("nudge", nudge))
+		s.releaseNudge(ctx, userID, nudge, true)
+		return false
+	}
+	if u == nil || u.Email == "" || u.Status == accountSuspended || !u.EmailVerified {
 		return false
 	}
 	content, ok := writeEmail(kind, u.Language, s.alerts.FrontendURL, emailDetails{})
@@ -131,6 +176,7 @@ func (s *notificationService) nudge(ctx context.Context, userID, nudge, kind str
 	text, htmlBody := core.RenderEmail(content)
 	if err := s.alerts.Mailer.Mail(ctx, u.Email, content.Subject, text, htmlBody); err != nil {
 		utils.Logger.Warn("nudge not sent", zap.String("nudge", nudge))
+		s.releaseNudge(ctx, userID, nudge, true)
 		return false
 	}
 	return true

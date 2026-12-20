@@ -9,6 +9,9 @@ CREATE TABLE activation_progress (
   first_applied_at timestamptz,
   no_cv_nudged_at timestamptz,
   easy_apply_nudged_at timestamptz,
+  -- Sends that failed and were given back; a nudge is claimed again only while this is under the limit.
+  no_cv_attempts int NOT NULL DEFAULT 0,
+  easy_apply_attempts int NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX activation_progress_no_cv_idx ON activation_progress (registered_at)

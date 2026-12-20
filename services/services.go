@@ -53,10 +53,13 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 			Mailer: channels.Mailer(),
 			Users: func(ctx context.Context, userID string) (*Recipient, error) {
 				u, err := accountClient.GetUser(ctx, userID)
+				if errors.Is(err, account.ErrNotFound) {
+					return nil, ErrRecipientGone
+				}
 				if err != nil {
 					return nil, err
 				}
-				return &Recipient{Email: u.Email, Name: u.Name, Language: u.Language}, nil
+				return &Recipient{Email: u.Email, Name: u.Name, Language: u.Language, Status: u.Status, EmailVerified: u.EmailVerified}, nil
 			},
 			EmailContext: func(ctx context.Context, emailID string) (*EmailContext, error) {
 				c, err := emailClient.GetContext(ctx, emailID)

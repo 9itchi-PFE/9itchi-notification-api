@@ -31,5 +31,28 @@ func TestGetUserNotFound(t *testing.T) {
 
 	u, err := New(srv.URL, "k").GetUser(context.Background(), "abc")
 	assert.Nil(t, u)
-	assert.ErrorContains(t, err, "404")
+	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestGetUserOtherErrorIsNotNotFound(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+
+	_, err := New(srv.URL, "k").GetUser(context.Background(), "abc")
+	assert.ErrorContains(t, err, "502")
+	assert.NotErrorIs(t, err, ErrNotFound)
+}
+
+func TestGetUserReadsStatusAndVerification(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"abc","status":"suspended","email_verified":true}`))
+	}))
+	defer srv.Close()
+
+	u, err := New(srv.URL, "k").GetUser(context.Background(), "abc")
+	require.NoError(t, err)
+	assert.Equal(t, "suspended", u.Status)
+	assert.True(t, u.EmailVerified)
 }

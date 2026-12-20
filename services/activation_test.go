@@ -24,6 +24,7 @@ type nudgeEnv struct {
 // newNudgeEnv is the alert environment plus the activation progress, with a fixed clock.
 func newNudgeEnv() *nudgeEnv {
 	e := &nudgeEnv{alertEnv: newAlertEnv(), progress: &mocks.ActivationRepository{}}
+	e.user.EmailVerified, e.user.Status = true, "active"
 	e.svc = NewNotificationService(e.repo, core.NewChannelFactory(), nil, nil,
 		WithAlerts(AlertDeps{
 			Prefs: e.prefs, Mailer: e.mail,
@@ -148,15 +149,98 @@ func TestNudgeIsTriedAgainWhenTheStudentCannotBeRead(t *testing.T) {
 	assert.Len(t, e.mail.sent, 1)
 }
 
-func TestMailgunFailureDoesNotSendTheNudgeTwice(t *testing.T) {
+func TestAFailedSendIsTriedAgainAFewTimesOnly(t *testing.T) {
 	e := newNudgeEnv()
 	e.progress.Rows = map[string]*mocks.ActivationRow{uid: {Registered: ago(25 * time.Hour)}}
 	e.mail.err = errors.New("mailgun down")
-	noCV, _ := e.run(t)
-	assert.Equal(t, 0, noCV)
-	e.mail.err = nil
+	for i := 0; i < nudgeMaxAttempts+3; i++ {
+		noCV, _ := e.run(t)
+		assert.Equal(t, 0, noCV)
+	}
+	assert.Len(t, e.mail.sent, nudgeMaxAttempts, "given up after the limit, not a loop")
+	assert.Equal(t, nudgeMaxAttempts, e.progress.Rows[uid].NoCVAttempts)
+
+	e = newNudgeEnv()
+	e.progress.Rows = map[string]*mocks.ActivationRow{uid: {Registered: ago(25 * time.Hour)}}
+	e.mail.err = errors.New("mailgun down")
 	e.run(t)
-	assert.Len(t, e.mail.sent, 1, "the first try is the only one")
+	e.mail.err = nil
+	noCV, _ := e.run(t)
+	assert.Equal(t, 1, noCV, "the next run sends it")
+	e.run(t)
+	assert.Len(t, e.mail.sent, 2, "one failed try and one sent, then nothing more")
+}
+
+func TestSuspendedOrUnverifiedAccountsGetNoNudgeAndAreNotClaimedAgain(t *testing.T) {
+	for name, set := range map[string]func(r *Recipient){
+		"suspended":  func(r *Recipient) { r.Status = "suspended" },
+		"unverified": func(r *Recipient) { r.EmailVerified = false },
+	} {
+		e := newNudgeEnv()
+		set(e.user)
+		e.progress.Rows = map[string]*mocks.ActivationRow{uid: {Registered: ago(25 * time.Hour)}}
+		noCV, _ := e.run(t)
+		assert.Equal(t, 0, noCV, name)
+		assert.Empty(t, e.mail.sent, name)
+		assert.NotNil(t, e.progress.Rows[uid].NoCVNudged, name+": the claim stays")
+		assert.Empty(t, e.progress.Released, name)
+
+		e.user.Status, e.user.EmailVerified = "active", true
+		e.run(t)
+		assert.Empty(t, e.mail.sent, name+": not looked at again")
+	}
+}
+
+func TestAnErasedAccountHasItsProgressDeletedAndDoesNotStarveTheOthers(t *testing.T) {
+	e := newNudgeEnv()
+	gone := "00000000-0000-0000-0000-000000000001"
+	e.progress.Rows = map[string]*mocks.ActivationRow{
+		gone: {Registered: ago(40 * time.Hour)},
+		uid:  {Registered: ago(25 * time.Hour)},
+	}
+	e.svc = NewNotificationService(e.repo, core.NewChannelFactory(), nil, nil,
+		WithAlerts(AlertDeps{
+			Prefs: e.prefs, Mailer: e.mail, FrontendURL: "https://app.example/",
+			Users: func(_ context.Context, id string) (*Recipient, error) {
+				if id == gone {
+					return nil, ErrRecipientGone
+				}
+				return e.user, nil
+			},
+		}),
+		WithActivation(ActivationDeps{Repo: e.progress, NoCVAfter: 24 * time.Hour, EasyApplyAfter: 72 * time.Hour, Now: func() time.Time { return nudgeNow }}))
+	noCV, _ := e.run(t)
+	assert.Equal(t, 1, noCV, "the other student is served")
+	assert.Equal(t, []string{gone}, e.progress.Forgot)
+	assert.NotContains(t, e.progress.Rows, gone)
+	assert.Empty(t, e.progress.Released, "not given back")
+}
+
+func TestARunOutlivesTheCallerAndGivesBackWhatItCouldNotTry(t *testing.T) {
+	e := newNudgeEnv()
+	e.progress.Rows = map[string]*mocks.ActivationRow{uid: {Registered: ago(25 * time.Hour)}}
+	hungUp, cancel := context.WithCancel(context.Background())
+	cancel()
+	res, apiErr := e.svc.RunActivationNudges(hungUp)
+	require.Nil(t, apiErr)
+	assert.Equal(t, 1, res.NoCV, "a caller that disconnected does not strand the claimed rows")
+	assert.Len(t, e.mail.sent, 1)
+
+	e = newNudgeEnv()
+	second := "ffffffff-ffff-ffff-ffff-ffffffffffff"
+	e.progress.Rows = map[string]*mocks.ActivationRow{uid: {Registered: ago(25 * time.Hour)}, second: {Registered: ago(26 * time.Hour)}}
+	e.svc = NewNotificationService(e.repo, core.NewChannelFactory(), nil, nil,
+		WithAlerts(AlertDeps{Prefs: e.prefs, Mailer: e.mail, Users: func(context.Context, string) (*Recipient, error) {
+			time.Sleep(40 * time.Millisecond) // the deadline passes while the first student is served
+			return e.user, nil
+		}}),
+		WithActivation(ActivationDeps{Repo: e.progress, NoCVAfter: 24 * time.Hour, EasyApplyAfter: 72 * time.Hour, RunTimeout: 10 * time.Millisecond, Now: func() time.Time { return nudgeNow }}))
+	res, apiErr = e.svc.RunActivationNudges(context.Background())
+	require.Nil(t, apiErr)
+	assert.Equal(t, 1, res.NoCV, "the student being served is finished")
+	assert.Len(t, e.mail.sent, 1)
+	assert.Nil(t, e.progress.Rows[second].NoCVNudged, "out of time: the other is given back")
+	assert.Zero(t, e.progress.Rows[second].NoCVAttempts, "and not counted as a failure")
 }
 
 func TestWithoutMailgunOrProgressNoNudgeLeavesAndNothingIsClaimed(t *testing.T) {

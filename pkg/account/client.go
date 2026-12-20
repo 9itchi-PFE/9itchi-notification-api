@@ -4,6 +4,7 @@ package account
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,7 +36,12 @@ type User struct {
 	Status string `json:"status"`
 	// Language is the language to write to the user in (fr, en or ar); empty from an older account-api.
 	Language string `json:"language"`
+	// EmailVerified is true once the student proved the address (code, Google or LinkedIn).
+	EmailVerified bool `json:"email_verified"`
 }
+
+// ErrNotFound is returned when account-api has no such user (an erased account).
+var ErrNotFound = errors.New("user not found")
 
 // GetUser fetches a user by UUID through GET /internal/users/:id.
 func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
@@ -50,6 +56,10 @@ func (c *Client) GetUser(ctx context.Context, userID string) (*User, error) {
 		return nil, fmt.Errorf("get user: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return nil, ErrNotFound
+	}
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil, fmt.Errorf("get user returned status %d", resp.StatusCode)
