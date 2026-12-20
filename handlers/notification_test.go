@@ -27,6 +27,7 @@ func newRouter(svc *mocks.NotificationService) *gin.Engine {
 	r.PUT("/notifications/read-all", MarkAllRead(svc))
 	r.GET("/notifications/ably-token", AblyToken(svc))
 	r.POST("/internal/notifications", SendNotification(svc))
+	r.POST("/internal/nudges/activation", RunActivationNudges(svc))
 	r.GET("/notifications/preferences", GetAlertPreferences(svc))
 	r.PUT("/notifications/preferences", UpdateAlertPreferences(svc))
 	return r
@@ -82,6 +83,21 @@ func TestMarkAllReadHandler(t *testing.T) {
 	w := do(newRouter(svc), http.MethodPut, "/notifications/read-all", "")
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.JSONEq(t, `{"updated":2}`, w.Body.String())
+}
+
+func TestRunActivationNudgesHandler(t *testing.T) {
+	svc := &mocks.NotificationService{NudgesFn: func(context.Context) (*api.ActivationNudgesResponse, *models.ApiError) {
+		return &api.ActivationNudgesResponse{NoCV: 2, EasyApply: 1}, nil
+	}}
+	w := do(newRouter(svc), http.MethodPost, "/internal/nudges/activation", "")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"no_cv":2,"easy_apply":1}`, w.Body.String())
+
+	svc.NudgesFn = func(context.Context) (*api.ActivationNudgesResponse, *models.ApiError) {
+		return nil, &models.ApiError{Code: http.StatusInternalServerError, Error: errors.New("internal server error")}
+	}
+	w = do(newRouter(svc), http.MethodPost, "/internal/nudges/activation", "")
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
 }
 
 func TestSendNotificationHandler(t *testing.T) {

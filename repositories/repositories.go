@@ -11,6 +11,7 @@ type Repositories struct {
 	Store        *Store
 	Notification NotificationRepository
 	Preference   PreferenceRepository
+	Activation   ActivationRepository
 	Erase        EraseRepository
 }
 
@@ -27,6 +28,7 @@ func InitRepositories(ctx context.Context, config utils.AppConfig) (*Repositorie
 		Store:        store,
 		Notification: NewNotificationRepository(store),
 		Preference:   NewPreferenceRepository(store),
+		Activation:   NewActivationRepository(store),
 		Erase:        NewEraseRepository(store),
 	}, nil
 }

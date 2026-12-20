@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"time"
 
 	"9itchi-notification-api/core"
 	"9itchi-notification-api/pkg/account"
@@ -52,10 +53,13 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 			Mailer: channels.Mailer(),
 			Users: func(ctx context.Context, userID string) (*Recipient, error) {
 				u, err := accountClient.GetUser(ctx, userID)
+				if errors.Is(err, account.ErrNotFound) {
+					return nil, ErrRecipientGone
+				}
 				if err != nil {
 					return nil, err
 				}
-				return &Recipient{Email: u.Email, Name: u.Name, Language: u.Language}, nil
+				return &Recipient{Email: u.Email, Name: u.Name, Language: u.Language, Status: u.Status, EmailVerified: u.EmailVerified}, nil
 			},
 			EmailContext: func(ctx context.Context, emailID string) (*EmailContext, error) {
 				c, err := emailClient.GetContext(ctx, emailID)
@@ -69,6 +73,10 @@ func InitServices(config utils.AppConfig, repos *repositories.Repositories) *Ser
 			},
 			FrontendURL: config.FrontendURL,
 			Promo:       PromoDeps{Mailer: channels.TemplateMailer(), Template: config.MailgunPromoTemplate, Code: config.PromoCode},
+		}), WithActivation(ActivationDeps{
+			Repo:           repos.Activation,
+			NoCVAfter:      time.Duration(config.NudgeNoCVAfterHours) * time.Hour,
+			EasyApplyAfter: time.Duration(config.NudgeApplyAfterDays) * 24 * time.Hour,
 		})),
 		Consumer: core.NewEventConsumer(config.RabbitMQURL, EventsQueue, HandledEvents),
 		Clients:  &Clients{Account: accountClient, Email: emailClient},

@@ -61,6 +61,9 @@ type NotificationService interface {
 	// HandleEvent turns a domain event (core.Event*) into a notification. Unknown events are ignored. An error means
 	// the event could not be stored and is worth one more delivery; an event that can never be handled returns nil.
 	HandleEvent(ctx context.Context, event string, payload map[string]any) error
+	// POST /internal/nudges/activation (internal): sends the activation nudges that are due, once per student. schedule-api
+	// calls it in Tunis daytime.
+	RunActivationNudges(ctx context.Context) (*api.ActivationNudgesResponse, *models.ApiError)
 }
 
 // EventsQueue is the durable queue the service reads its events from.
@@ -71,15 +74,17 @@ var HandledEvents = []string{
 	core.EventEmailOpened, core.EventEmailSent, core.EventEmailFailed, core.EventJobsMatched,
 	core.EventPaymentCompleted, core.EventUserRegistered, core.EventSubscriptionRenewalDue,
 	core.EventJobClosingSoon, core.EventCVTips, core.EventSubscriptionGifted, core.EventSupportReplied,
+	core.EventCVFirstImported, core.EventApplicationFirstSent,
 }
 
 type notificationService struct {
-	repo     repositories.NotificationRepository
-	channels core.ChannelFactory
-	realtime core.Realtime
-	tokens   core.TokenRequestCreator // nil when Ably is not configured
-	events   map[string]func(ctx context.Context, payload map[string]any) error
-	alerts   AlertDeps
+	repo       repositories.NotificationRepository
+	channels   core.ChannelFactory
+	realtime   core.Realtime
+	tokens     core.TokenRequestCreator // nil when Ably is not configured
+	events     map[string]func(ctx context.Context, payload map[string]any) error
+	alerts     AlertDeps
+	activation ActivationDeps
 }
 
 func NewNotificationService(repo repositories.NotificationRepository, channels core.ChannelFactory, realtime core.Realtime, tokens core.TokenRequestCreator, opts ...Option) NotificationService {
@@ -98,7 +103,9 @@ func NewNotificationService(repo repositories.NotificationRepository, channels c
 		// A gift is not an alert to switch off: it is told in 9itchi and by email, whatever the settings say.
 		core.EventSubscriptionGifted:     s.fromEvent("month_gifted", "The team gave you free days", endsOnADay),
 		core.EventPaymentCompleted:       s.receiptEmail,
-		core.EventUserRegistered:         s.welcomeEmail,
+		core.EventUserRegistered:         s.tracked(repositories.StepRegistered, s.welcomeEmail),
+		core.EventCVFirstImported:        s.tracked(repositories.StepCVImported, nil),
+		core.EventApplicationFirstSent:   s.tracked(repositories.StepApplied, nil),
 		core.EventSubscriptionRenewalDue: s.renewalEmail,
 		// The support chat has its own unread badge: the reply is told by email only.
 		core.EventSupportReplied: s.supportEmail,

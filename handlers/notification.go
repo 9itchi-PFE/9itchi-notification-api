@@ -80,6 +80,18 @@ func SendNotification(svc services.NotificationService) gin.HandlerFunc {
 	}
 }
 
+// RunActivationNudges: POST /internal/nudges/activation (internal) sends the activation nudges that are due.
+func RunActivationNudges(svc services.NotificationService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		result, apiErr := svc.RunActivationNudges(c.Request.Context())
+		if apiErr != nil {
+			models.FormatError(c, apiErr)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	}
+}
+
 // GetAlertPreferences: GET /notifications/preferences (user) where each kind of alert goes.
 func GetAlertPreferences(svc services.NotificationService) gin.HandlerFunc {
 	return func(c *gin.Context) {

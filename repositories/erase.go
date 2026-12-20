@@ -4,7 +4,7 @@ import "context"
 
 // EraseRepository removes what this service keeps about one user, when their account is deleted.
 type EraseRepository interface {
-	// EraseUser deletes the notifications and the alert settings.
+	// EraseUser deletes the notifications, the alert settings and the activation progress.
 	// It returns how many rows went. Erasing a user who has nothing here, or twice, is not an error.
 	EraseUser(ctx context.Context, userID string) (int64, error)
 }
@@ -21,6 +21,7 @@ func NewEraseRepository(store *Store) EraseRepository {
 var eraseStatements = []string{
 	`DELETE FROM notifications WHERE user_id = $1`,
 	`DELETE FROM alert_preferences WHERE user_id = $1`,
+	`DELETE FROM activation_progress WHERE user_id = $1`,
 }
 
 func (r *eraseRepository) EraseUser(ctx context.Context, userID string) (int64, error) {

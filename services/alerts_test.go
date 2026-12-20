@@ -381,7 +381,7 @@ func TestWithoutMailgunNoEmailLeavesAndNothingBreaks(t *testing.T) {
 func TestEmailCatalogIsComplete(t *testing.T) {
 	d := emailDetails{Name: "Ines", Company: "Acme", JobTitle: "Portail RH", Millimes: 30000, ReceiptNo: "2026-000123", LinkID: "pay-1", Count: 3}
 	d.Day = time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
-	for _, kind := range []string{emailOpened, emailScheduledSent, emailFailed, emailMatches, emailClosing, emailTips, emailGift, emailReceipt, emailWelcome, emailRenewalDue, emailRenewalLapsed} {
+	for _, kind := range []string{emailOpened, emailScheduledSent, emailFailed, emailMatches, emailClosing, emailTips, emailGift, emailReceipt, emailWelcome, emailRenewalDue, emailRenewalLapsed, emailNudgeNoCV, emailNudgeEasyApply} {
 		for _, lang := range []string{"fr", "en", "ar"} {
 			for _, details := range []emailDetails{d, {Millimes: 30000, Day: d.Day, Count: 1, LinkID: "id-1"}} {
 				c, ok := writeEmail(kind, lang, "https://app.example", details)
@@ -411,6 +411,7 @@ func TestAlertPreferences(t *testing.T) {
 		{Kind: "matches", Email: true, InApp: true},
 		{Kind: "closing", Email: true, InApp: true},
 		{Kind: "tips", Email: false, InApp: true},
+		{Kind: "onboarding", Email: true, InApp: true},
 	}, res.Items, "the defaults, in the order of the screen")
 
 	yes, no := true, false
